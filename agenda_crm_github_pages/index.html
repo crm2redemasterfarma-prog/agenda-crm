@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Agenda CRM — Agenda CRM Corporativa</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#07263f">
+  <style>
+    :root{--bg:#0b0f14;--card:#0f1720;--muted:#9aa4b2;--accent:#00a3ff;--accent-2:#0077b6;--surface:#0b1220;--text:#e6eef6}
+    :root.light{--bg:#f5f7fb;--card:#ffffff;--muted:#6b7280;--accent:#005ea6;--accent-2:#00a3ff;--surface:#ffffff;--text:#0f1724}
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial}
+    body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:20px}
+    .app{width:1100px;max-width:100%;display:grid;grid-template-columns:1fr 340px;gap:20px}
+    .card{background:var(--card);border-radius:10px;padding:18px;box-shadow:0 6px 18px rgba(0,0,0,0.4)}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    header h1{font-size:20px;margin:0}
+    .controls{margin-left:auto;display:flex;gap:8px;align-items:center}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:8px;color:inherit;cursor:pointer}
+    .primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#fff;border:none}
+    .calendar{display:grid;grid-template-rows:auto 1fr;gap:10px}
+    .weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font-size:13px;color:var(--muted);padding:6px}
+    .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+    .day{min-height:92px;border-radius:8px;padding:10px;position:relative;border:1px solid rgba(255,255,255,0.03);background:transparent}
+    .day.other{opacity:0.45}
+    .date{position:absolute;top:8px;right:10px;font-size:12px;color:var(--muted)}
+    .events{margin-top:26px;display:flex;flex-direction:column;gap:8px}
+    .event-pill{font-size:13px;padding:7px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--accent);background:rgba(0,163,255,0.06)}
+    .sidebar{display:flex;flex-direction:column;gap:12px}
+    .list{max-height:460px;overflow:auto;padding-right:8px}
+    .event-row{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03)}
+    .muted{color:var(--muted);font-size:13px}
+    .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);}
+    .panel{width:520px;background:var(--card);padding:18px;border-radius:10px}
+    label{display:block;margin-top:8px;font-size:13px}
+    input,textarea,select{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:var(--text);outline:none}
+    textarea{min-height:80px}
+    select:disabled, input:disabled, button:disabled{opacity:0.6;cursor:not-allowed}
+    footer{margin-top:12px;display:flex;gap:8px;justify-content:flex-end}
+    .today{outline:3px solid rgba(0,163,255,0.12)}
+    .theme-toggle{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+    /* ensure selects and time inputs visible in dark mode */
+    input[type=date], input[type=time], select { background: rgba(255,255,255,0.02); color: var(--text); border: 1px solid rgba(255,255,255,0.04) }
+    input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.45) }
+    @media (max-width:980px){.app{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <main class="card">
+      <header>
+        <img src="assets/icon-192.png" alt="CRM" style="height:36px;border-radius:6px" />
+        <h1>Agenda CRM</h1>
+        <div class="controls">
+          <button id="prevBtn">‹ Mês</button>
+          <button id="nextBtn">Mês ›</button>
+          <button id="todayBtn">Hoje</button>
+          <button id="addQuick" class="primary">Adicionar</button>
+          <button id="themeToggle" class="theme-toggle" title="Alternar tema">🌙</button>
+        </div>
+      </header>
+
+      <section class="calendar">
+        <div class="weekdays" id="weekdays"></div>
+        <div class="grid" id="daysGrid"></div>
+      </section>
+    </main>
+
+    <aside class="card sidebar">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <strong>Próximos eventos</strong>
+          <span class="muted" style="margin-left:auto">Local</span>
+        </div>
+        <div class="list" id="upcomingList"></div>
+      </div>
+
+      <div>
+        <strong>Ferramentas</strong>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <button id="exportBtn">Exportar JSON</button>
+          <label class="muted small">Importar JSON</label>
+          <input type="file" id="importFile" accept="application/json" />
+          <button id="clearBtn">Limpar tudo</button>
+        </div>
+      </div>
+
+      <div>
+        <strong>Como funciona</strong>
+        <p class="muted small">Permita notificações apenas na primeira vez. Para notificações em background, use Chrome/Edge e instale o PWA (menu do navegador → Instalar).</p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="modal" style="display:none">
+    <div class="panel">
+      <h3 id="modalTitle">Adicionar evento</h3>
+      <form id="eventForm">
+        <input type="hidden" id="eventId" />
+        <label>Título</label>
+        <input id="title" placeholder="Nome do evento" required />
+        <label>Descrição</label>
+        <textarea id="desc" placeholder="Detalhes (opcional)"></textarea>
+        <label>Data</label>
+        <input type="date" id="date" required />
+        <label>Hora</label>
+        <input type="time" id="time" />
+        <label>Notificar (minutos antes)</label>
+        <select id="notifyBefore">
+          <option value="0">Na hora</option>
+          <option value="5">5 minutos</option>
+          <option value="10">10 minutos</option>
+          <option value="30">30 minutos</option>
+          <option value="60">1 hora</option>
+        </select>
+
+        <label>Recorrência</label>
+        <select id="recurrence">
+          <option value="none">Não repetir</option>
+          <option value="daily">Diário</option>
+          <option value="weekly">Semanal</option>
+          <option value="monthly">Mensal</option>
+        </select>
+        <div id="recurrenceOptions" style="display:none">
+          <label>Termina em (data) — deixe em branco para contínuo</label>
+          <input type="date" id="recurrenceEnd" />
+          <label>Número de ocorrências (opcional)</label>
+          <input type="number" id="recurrenceCount" min="1" />
+        </div>
+
+        <footer>
+          <button type="button" id="deleteBtn" style="margin-right:auto;background:#a11;color:white;border:none;padding:8px 10px;border-radius:8px">Excluir</button>
+          <button type="button" id="cancelBtn">Cancelar</button>
+          <button type="submit" id="saveBtn" class="primary">Salvar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // IndexedDB helper
+    const DB_NAME = 'agenda_crm_db';
+    const DB_VERSION = 1;
+    function openDB(){
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('events')) {
+            db.createObjectStore('events', { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function getAllEvents(){
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('events','readonly');
+        const store = tx.objectStore('events');
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function saveEventToDB(ev){
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('events','readwrite');
+        const store = tx.objectStore('events');
+        const r = store.put(ev);
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+    }
+    async function deleteEventFromDB(id){
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('events','readwrite');
+        const store = tx.objectStore('events');
+        const r = store.delete(id);
+        r.onsuccess = () => resolve();
+        r.onerror = () => reject(r.error);
+      });
+    }
+
+    // UI + calendar
+    const weekdays = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+    let current = new Date();
+    const daysGrid = document.getElementById('daysGrid');
+    const weekdaysEl = document.getElementById('weekdays');
+    const upcomingList = document.getElementById('upcomingList');
+    const modal = document.getElementById('modal');
+    const eventForm = document.getElementById('eventForm');
+    const recurrenceSelect = document.getElementById('recurrence');
+    const recOptions = document.getElementById('recurrenceOptions');
+    const themeToggle = document.getElementById('themeToggle');
+    const saveBtn = document.getElementById('saveBtn');
+
+    recurrenceSelect.addEventListener('change', ()=>{ recOptions.style.display = recurrenceSelect.value==='none'? 'none':'block' });
+
+    function renderWeekdays(){ weekdaysEl.innerHTML = weekdays.map(d=>`<div style="text-align:center">${d}</div>`).join('') }
+    function startOfMonth(d){return new Date(d.getFullYear(), d.getMonth(),1)}
+    function endOfMonth(d){return new Date(d.getFullYear(), d.getMonth()+1,0)}
+
+    async function renderCalendar(){
+      daysGrid.innerHTML = '';
+      const events = await getAllEvents();
+      const first = startOfMonth(current);
+      const last = endOfMonth(current);
+      const startDay = first.getDay();
+      const total = last.getDate();
+      const prevLast = new Date(current.getFullYear(), current.getMonth(), 0).getDate();
+      const cells = [];
+      for(let i=0;i<startDay;i++){ const day = prevLast - (startDay-1) + i; cells.push({date:new Date(current.getFullYear(), current.getMonth()-1, day), other:true}) }
+      for(let i=1;i<=total;i++) cells.push({date:new Date(current.getFullYear(), current.getMonth(), i), other:false})
+      while(cells.length%7!==0){ const day = cells.length - (startDay + total) + 1; cells.push({date:new Date(current.getFullYear(), current.getMonth()+1, day), other:true}) }
+
+      for(const cell of cells){
+        const el = document.createElement('div');
+        el.className = 'day' + (cell.other? ' other': '');
+        if(isSameDate(cell.date,new Date())) el.classList.add('today');
+        const dateNumber = cell.date.getDate();
+        el.innerHTML = `<div class="date">${dateNumber}</div><div class="events"></div>`;
+        el.addEventListener('click',()=>openModal(cell.date));
+        const dayEvents = events.filter(ev=>isSameDate(new Date(ev.datetime), cell.date)).sort((a,b)=>a.datetime.localeCompare(b.datetime));
+        const eventsContainer = el.querySelector('.events');
+        for(const ev of dayEvents.slice(0,3)){
+          const pill = document.createElement('div');
+          pill.className='event-pill';
+          pill.textContent = `${formatTime(ev.datetime)} ${ev.title}`;
+          pill.title = ev.description || '';
+          pill.addEventListener('click',(e)=>{e.stopPropagation(); openModal(new Date(ev.datetime), ev.id)});
+          eventsContainer.appendChild(pill);
+        }
+        if(dayEvents.length>3){ const more = document.createElement('div'); more.className='muted small'; more.textContent = `+${dayEvents.length-3} mais`; eventsContainer.appendChild(more) }
+        daysGrid.appendChild(el);
+      }
+    }
+
+    function isSameDate(a,b){return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate()}
+    function formatTime(iso){const d=new Date(iso); return (d.getHours()).toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0') }
+
+    function openModal(date, id=null){
+      modal.style.display='flex'
+      document.getElementById('modalTitle').textContent = id? 'Editar evento' : 'Adicionar evento'
+      document.getElementById('eventId').value = id || ''
+      document.getElementById('title').value = ''
+      document.getElementById('desc').value = ''
+      document.getElementById('time').value = ''
+      document.getElementById('notifyBefore').value = '0'
+      document.getElementById('recurrence').value = 'none'
+      document.getElementById('recurrenceEnd').value = ''
+      document.getElementById('recurrenceCount').value = ''
+      document.getElementById('date').value = date.toISOString().slice(0,10)
+      if(id){
+        openDB().then(db=>{
+          const tx = db.transaction('events','readonly');
+          const store = tx.objectStore('events');
+          const req = store.get(id);
+          req.onsuccess = ()=>{
+            const ev = req.result;
+            if(ev){
+              document.getElementById('title').value = ev.title;
+              document.getElementById('desc').value = ev.description||'';
+              const d = new Date(ev.datetime);
+              document.getElementById('time').value = d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+              document.getElementById('notifyBefore').value = ev.notifyBefore!=null? String(ev.notifyBefore) : '0';
+              if(ev.recurrence){
+                document.getElementById('recurrence').value = ev.recurrence.type;
+                document.getElementById('recurrenceEnd').value = ev.recurrence.end || '';
+                document.getElementById('recurrenceCount').value = ev.recurrence.count || '';
+                recOptions.style.display='block';
+              }
+            }
+          };
+        });
+      }
+    }
+
+    document.getElementById('cancelBtn').addEventListener('click',()=>{modal.style.display='none'})
+    document.getElementById('addQuick').addEventListener('click',()=>openModal(new Date()))
+    document.getElementById('prevBtn').addEventListener('click',()=>{current = new Date(current.getFullYear(), current.getMonth()-1,1); renderCalendar(); renderUpcoming()})
+    document.getElementById('nextBtn').addEventListener('click',()=>{current = new Date(current.getFullYear(), current.getMonth()+1,1); renderCalendar(); renderUpcoming()})
+    document.getElementById('todayBtn').addEventListener('click',()=>{current = new Date(); renderCalendar(); renderUpcoming()})
+
+    // handle saving with disable to avoid multiple clicks and ensure DB ready
+    eventForm.addEventListener('submit',async e=>{
+      e.preventDefault();
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Salvando...';
+      try{
+        const id = document.getElementById('eventId').value || generateId();
+        const title = document.getElementById('title').value.trim();
+        const desc = document.getElementById('desc').value.trim();
+        const date = document.getElementById('date').value;
+        const time = document.getElementById('time').value || '00:00';
+        const notifyBefore = parseInt(document.getElementById('notifyBefore').value,10);
+        const recurrenceType = document.getElementById('recurrence').value;
+        const recurrenceEnd = document.getElementById('recurrenceEnd').value || null;
+        const recurrenceCount = document.getElementById('recurrenceCount').value? parseInt(document.getElementById('recurrenceCount').value,10): null;
+        const baseDate = new Date(date + 'T' + time + ':00');
+
+        // remove existing
+        await deleteEventFromDB(id).catch(()=>{});
+
+        // generate occurrences
+        const occurrences = [];
+        if(recurrenceType==='none'){
+          occurrences.push({datetime: baseDate.toISOString(), id});
+        } else {
+          const maxHorizon = new Date(); maxHorizon.setFullYear(maxHorizon.getFullYear()+1);
+          let cursor = new Date(baseDate);
+          let count = 0;
+          while(true){
+            if(recurrenceEnd && new Date(cursor.toISOString().slice(0,10))>new Date(recurrenceEnd)) break;
+            if(recurrenceCount && count>=recurrenceCount) break;
+            if(!recurrenceEnd && !recurrenceCount && cursor>maxHorizon) break;
+            occurrences.push({datetime: new Date(cursor).toISOString(), id: generateId()});
+            count++;
+            if(recurrenceType==='daily') cursor.setDate(cursor.getDate()+1);
+            else if(recurrenceType==='weekly') cursor.setDate(cursor.getDate()+7);
+            else if(recurrenceType==='monthly') cursor.setMonth(cursor.getMonth()+1);
+            if(count>2000) break;
+          }
+        }
+
+        const seriesId = recurrenceType==='none'? null : generateId();
+        for(const occ of occurrences){
+          const ev = {
+            id: occ.id,
+            title,
+            description: desc,
+            datetime: occ.datetime,
+            notifyBefore,
+            createdAt: new Date().toISOString(),
+            notified:false,
+            seriesId,
+            recurrence: recurrenceType==='none'? null : {type:recurrenceType, end: recurrenceEnd, count: recurrenceCount}
+          };
+          await saveEventToDB(ev);
+        }
+
+        // try background sync registration
+        try{
+          if('serviceWorker' in navigator){
+            const reg = await navigator.serviceWorker.ready;
+            if('sync' in reg){
+              try{ await reg.sync.register('agenda-notifications'); }catch(e){/*ignore*/}
+            }
+            if('periodicSync' in reg){
+              try{
+                const tags = await reg.periodicSync.getTags();
+                if(!tags.includes('agenda-notifications')){
+                  await reg.periodicSync.register('agenda-notifications', {minInterval: 15*60*1000});
+                }
+              }catch(e){/*ignore*/}
+            }
+            // ask SW to check immediately
+            if(navigator.serviceWorker.controller){
+              navigator.serviceWorker.controller.postMessage({type:'CHECK_NOTIFS'});
+            }
+          }
+        }catch(err){console.warn('register sync failed', err)}
+
+        modal.style.display='none';
+        await renderCalendar();
+        await renderUpcoming();
+      }catch(err){
+        console.error(err);
+        alert('Erro ao salvar evento');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Salvar';
+      }
+    });
+
+    document.getElementById('deleteBtn').addEventListener('click', async ()=>{
+      const id = document.getElementById('eventId').value;
+      if(!id) return;
+      await deleteEventFromDB(id);
+      modal.style.display='none';
+      renderCalendar(); renderUpcoming();
+    });
+
+    function generateId(){return 'ev_'+Math.random().toString(36).slice(2,9)}
+
+    async function renderUpcoming(){
+      const events = await getAllEvents();
+      const now = new Date();
+      const up = events.filter(e=>new Date(e.datetime) >= now).sort((a,b)=>a.datetime.localeCompare(b.datetime)).slice(0,50);
+      upcomingList.innerHTML = '';
+      for(const ev of up){
+        const row = document.createElement('div');
+        row.className='event-row';
+        row.innerHTML = `<div><div style="font-weight:600">${ev.title}</div><div class="muted small">${new Date(ev.datetime).toLocaleString()}</div></div><div style="display:flex;gap:8px"><button data-id="${ev.id}">Abrir</button></div>`;
+        row.querySelector('button').addEventListener('click',()=>openModal(new Date(ev.datetime), ev.id));
+        upcomingList.appendChild(row);
+      }
+      if(up.length===0) upcomingList.innerHTML = '<div class="muted">Sem eventos futuros</div>';
+    }
+
+    // import/export
+    document.getElementById('exportBtn').addEventListener('click', async ()=>{
+      const events = await getAllEvents();
+      const blob = new Blob([JSON.stringify(events, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'agenda-crm-events.json'; a.click(); URL.revokeObjectURL(url);
+    });
+    document.getElementById('importFile').addEventListener('change', async (e)=>{
+      const f = e.target.files[0];
+      if(!f) return;
+      const text = await f.text();
+      try{ const data = JSON.parse(text); if(Array.isArray(data)){ for(const ev of data) await saveEventToDB(ev); renderCalendar(); renderUpcoming(); alert('Importado com sucesso') } else alert('Arquivo inválido') }
+      catch(err){alert('Erro ao ler arquivo')}
+    });
+    document.getElementById('clearBtn').addEventListener('click', async ()=>{ if(confirm('Apagar todos os eventos?')){ const db = await openDB(); const tx = db.transaction('events','readwrite'); tx.objectStore('events').clear(); renderCalendar(); renderUpcoming(); } });
+
+    // Notifications: check permission once and ask only if default
+    async function ensureNotificationPermission(){
+      if(!('Notification' in window)) return false;
+      if(Notification.permission === 'granted') return true;
+      if(Notification.permission === 'denied') return false;
+      // only ask if default
+      if(Notification.permission === 'default'){
+        const p = await Notification.requestPermission();
+        return p === 'granted';
+      }
+      return false;
+    }
+
+    // Register service worker (relative path works on GH Pages)
+    async function tryRegisterSW(){
+      if('serviceWorker' in navigator){
+        try{
+          const reg = await navigator.serviceWorker.register('./service-worker.js');
+          console.log('SW registered', reg);
+        }catch(err){ console.warn('SW register failed', err) }
+      }
+    }
+
+    // theme toggle
+    function applyTheme(theme){ if(theme==='light') document.documentElement.classList.add('light'); else document.documentElement.classList.remove('light'); localStorage.setItem('crm_theme', theme); themeToggle.textContent = theme==='light' ? '🌞' : '🌙' }
+    themeToggle.addEventListener('click', ()=>{ const t = localStorage.getItem('crm_theme')==='light' ? 'dark' : 'light'; applyTheme(t); });
+
+    // init
+    (async ()=>{
+      const savedTheme = localStorage.getItem('crm_theme') || 'dark';
+      applyTheme(savedTheme);
+      renderWeekdays();
+      await tryRegisterSW();
+      await renderCalendar();
+      await renderUpcoming();
+      // request permission only if default
+      try{ await ensureNotificationPermission(); }catch(e){console.warn(e)}
+
+      // fallback interval if service worker not active
+      setInterval(async ()=>{
+        if(navigator.serviceWorker && navigator.serviceWorker.controller) return;
+        const events = await getAllEvents();
+        const now = Date.now();
+        for(const ev of events){
+          if(ev.notified) continue;
+          const dt = new Date(ev.datetime).getTime();
+          const notifyAt = dt - (ev.notifyBefore || 0)*60000;
+          if(notifyAt <= now){
+            if(Notification.permission === 'granted'){
+              new Notification(ev.title || 'Evento', {body: ev.description || ''});
+            }
+            ev.notified = true;
+            await saveEventToDB(ev);
+          }
+        }
+      }, 30*1000);
+    })();
+  </script>
+</body>
+</html>
